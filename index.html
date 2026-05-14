@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Scientific Calculator</title>
+    <!-- Tailwind CSS + Font Awesome + Google Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(ellipse at 20% 30%, #0a0f2a, #02040c);
+            min-height: 100vh;
+            position: relative;
+        }
+        /* Animated gradient background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 70% 20%, rgba(59,130,246,0.15) 0%, rgba(139,92,246,0.08) 50%, transparent 80%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        button {
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        button::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            transform: translate(-50%, -50%);
+            transition: width 0.4s, height 0.4s;
+        }
+        button:active::after {
+            width: 120%;
+            height: 120%;
+        }
+        button:active {
+            transform: scale(0.94);
+        }
+        .display-text {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-weight: 500;
+            letter-spacing: 2px;
+            word-break: break-word;
+        }
+        .glass-card {
+            background: rgba(12, 20, 35, 0.65);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(59, 130, 246, 0.1) inset;
+        }
+        .display-glass {
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            box-shadow: 0 8px 20px -8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+        .equal-glow {
+            box-shadow: 0 0 18px rgba(59,130,246,0.5);
+            transition: box-shadow 0.2s;
+        }
+        .equal-glow:hover {
+            box-shadow: 0 0 28px rgba(59,130,246,0.7);
+        }
+        @keyframes gentlePulse {
+            0% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+        .result-flash {
+            animation: flashWhite 0.2s ease-out;
+        }
+        @keyframes flashWhite {
+            0% { text-shadow: 0 0 0px rgba(255,255,255,0); }
+            50% { text-shadow: 0 0 12px rgba(59,130,246,0.8); }
+            100% { text-shadow: 0 0 0px rgba(255,255,255,0); }
+        }
+        /* custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 10px;
+        }
+        /* button hover gradient effect */
+        .sci-btn {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
+            border-bottom: 1px solid rgba(59,130,246,0.3);
+        }
+        .sci-btn:hover {
+            background: linear-gradient(135deg, rgba(51, 65, 85, 0.9), rgba(30, 41, 59, 0.95));
+            border-bottom-color: #3b82f6;
+        }
+        .num-btn {
+            background: linear-gradient(135deg, rgba(51, 65, 85, 0.6), rgba(30, 41, 59, 0.7));
+        }
+        .num-btn:hover {
+            background: linear-gradient(135deg, rgba(71, 85, 105, 0.8), rgba(51, 65, 85, 0.9));
+        }
+        .op-btn {
+            background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(37,99,235,0.1));
+            border-left: 1px solid rgba(59,130,246,0.3);
+        }
+        .op-btn:hover {
+            background: linear-gradient(135deg, rgba(59,130,246,0.35), rgba(37,99,235,0.2));
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 md:p-6 relative">
+
+    <div class="w-full max-w-5xl mx-auto relative z-10">
+        <!-- floating decorative elements (subtle) -->
+        <div class="absolute -top-10 -left-10 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-10 -right-10 w-56 h-56 bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        
+        <!-- Main calculator card - premium glassmorphism -->
+        <div class="glass-card rounded-3xl shadow-2xl overflow-hidden transition-all duration-300 hover:shadow-blue-500/10">
+            
+            <!-- Header with elegant design -->
+            <div class="px-6 pt-6 pb-3 flex flex-wrap justify-between items-center border-b border-white/10 bg-gradient-to-r from-transparent via-blue-500/5 to-transparent">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
+                        <i class="fas fa-calculator text-white text-sm"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-white font-bold text-xl tracking-tight bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">Scientific Calculator</h1>
+                        <p class="text-[10px] text-blue-300/50 -mt-0.5">Joshua Luzada</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:flex items-center gap-1 text-blue-300/40 text-xs">
+                        <i class="fas fa-keyboard"></i>
+                        <span>keyboard ready</span>
+                    </div>
+                    <div class="w-2 h-2 rounded-full bg-green-400 shadow-glow animate-pulse"></div>
+                </div>
+            </div>
+            
+            <!-- Display Section - Premium with elegance -->
+            <div class="p-6 pb-4">
+                <div class="display-glass rounded-2xl p-5 transition-all duration-300">
+                    <div class="text-right">
+                        <div class="text-blue-300/50 text-xs font-mono tracking-wider mb-1 flex justify-end items-center gap-2">
+                            <span id="expression-preview" class="truncate max-w-[200px] md:max-w-none"></span>
+                            <i class="fas fa-microchip text-[10px] opacity-40"></i>
+                        </div>
+                        <div class="text-white text-5xl md:text-6xl font-light font-mono tracking-wider break-all display-text leading-tight" id="calc-display">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Button Grid - Beautiful scientific layout with refined styling -->
+            <div class="px-6 pb-7">
+                <div class="grid grid-cols-5 gap-2.5 sm:gap-3 auto-rows-min">
+                    
+                    <!-- Row 1: Trig & Advanced (Elegant sci-fi feel) -->
+                    <button data-action="func" data-value="sin(" class="calc-btn sci-btn text-cyan-300 rounded-xl py-3 text-sm font-semibold transition-all duration-200">sin</button>
+                    <button data-action="func" data-value="cos(" class="calc-btn sci-btn text-cyan-300 rounded-xl py-3 text-sm font-semibold">cos</button>
+                    <button data-action="func" data-value="tan(" class="calc-btn sci-btn text-cyan-300 rounded-xl py-3 text-sm font-semibold">tan</button>
+                    <button data-action="func" data-value="log(" class="calc-btn sci-btn text-emerald-300 rounded-xl py-3 text-sm font-semibold">log₁₀</button>
+                    <button data-action="func" data-value="ln(" class="calc-btn sci-btn text-emerald-300 rounded-xl py-3 text-sm font-semibold">ln</button>
+                    
+                    <!-- Row 2: Roots, Powers, Constants -->
+                    <button data-action="func" data-value="sqrt(" class="calc-btn sci-btn text-cyan-300 rounded-xl py-3 text-base font-semibold">√</button>
+                    <button data-action="func" data-value="^" class="calc-btn sci-btn text-cyan-300 rounded-xl py-3 text-base font-semibold">xʸ</button>
+                    <button data-action="constant" data-value="PI" class="calc-btn sci-btn text-amber-300 rounded-xl py-3 text-base font-semibold">π</button>
+                    <button data-action="constant" data-value="E" class="calc-btn sci-btn text-amber-300 rounded-xl py-3 text-base font-semibold">e</button>
+                    <button data-action="func" data-value="!" class="calc-btn sci-btn text-purple-300 rounded-xl py-3 text-base font-semibold">n!</button>
+                    
+                    <!-- Row 3: Parentheses, clear, delete -->
+                    <button data-action="input" data-value="(" class="calc-btn num-btn text-white rounded-xl py-3 text-xl font-medium">(</button>
+                    <button data-action="input" data-value=")" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">)</button>
+                    <button data-action="clear" data-value="C" class="calc-btn bg-red-500/20 hover:bg-red-500/40 text-red-200 rounded-xl py-3 font-bold backdrop-blur-sm">AC</button>
+                    <button data-action="delete" data-value="DEL" class="calc-btn bg-orange-500/20 hover:bg-orange-500/40 text-orange-200 rounded-xl py-3 font-bold">⌫</button>
+                    <button data-action="func" data-value="/" class="calc-btn op-btn text-blue-300 rounded-xl py-3 text-2xl font-light">÷</button>
+                    
+                    <!-- Row 4: Numbers 7-9 and multiply -->
+                    <button data-action="input" data-value="7" class="calc-btn num-btn text-white rounded-xl py-3 text-xl font-medium">7</button>
+                    <button data-action="input" data-value="8" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">8</button>
+                    <button data-action="input" data-value="9" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">9</button>
+                    <button data-action="func" data-value="*" class="calc-btn op-btn text-blue-300 rounded-xl py-3 text-2xl">×</button>
+                    <button data-action="func" data-value="-" class="calc-btn op-btn text-blue-300 rounded-xl py-3 text-2xl">−</button>
+                    
+                    <!-- Row 5: Numbers 4-6, plus & equal (elegant span) -->
+                    <button data-action="input" data-value="4" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">4</button>
+                    <button data-action="input" data-value="5" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">5</button>
+                    <button data-action="input" data-value="6" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">6</button>
+                    <button data-action="func" data-value="+" class="calc-btn op-btn text-blue-300 rounded-xl py-3 text-2xl">+</button>
+                    <button data-action="equal" data-value="=" class="calc-btn bg-gradient-to-br from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white rounded-xl py-3 text-2xl row-span-2 flex items-center justify-center shadow-xl equal-glow transition-all duration-200">=</button>
+                    
+                    <!-- Row 6: Numbers 1-3, zero, decimal -->
+                    <button data-action="input" data-value="1" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">1</button>
+                    <button data-action="input" data-value="2" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">2</button>
+                    <button data-action="input" data-value="3" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">3</button>
+                    <button data-action="input" data-value="0" class="calc-btn num-btn text-white rounded-xl py-3 text-xl">0</button>
+                    <button data-action="input" data-value="." class="calc-btn num-btn text-white rounded-xl py-3 text-2xl">.</button>
+                    
+                    <!-- Row 7: Extra advanced functions with gradient -->
+                    <button data-action="func" data-value="asin(" class="calc-btn sci-btn text-teal-300 text-xs sm:text-sm rounded-xl py-2.5 font-medium">asin</button>
+                    <button data-action="func" data-value="acos(" class="calc-btn sci-btn text-teal-300 text-xs sm:text-sm rounded-xl py-2.5">acos</button>
+                    <button data-action="func" data-value="atan(" class="calc-btn sci-btn text-teal-300 text-xs sm:text-sm rounded-xl py-2.5">atan</button>
+                    <button data-action="func" data-value="abs(" class="calc-btn sci-btn text-teal-300 text-xs sm:text-sm rounded-xl py-2.5">|x|</button>
+                    <button data-action="func" data-value="^2" class="calc-btn sci-btn text-cyan-300 text-sm rounded-xl py-2.5 font-medium">x²</button>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ---------- SCIENTIFIC CALCULATOR ENGINE WITH SMART POST-EQUAL BEHAVIOR ----------
+        let currentExpression = "";      
+        let justComputed = false;         
+        
+        const displayElem = document.getElementById("calc-display");
+        const previewElem = document.getElementById("expression-preview");
+        
+        function updateDisplay() {
+            if (currentExpression === "") {
+                displayElem.innerText = "0";
+                previewElem.innerText = "Ready";
+            } else {
+                displayElem.innerText = currentExpression;
+                previewElem.innerText = currentExpression;
+            }
+        }
+        
+        // Smart reset: after equals, numbers start fresh, operators continue
+        function resetJustComputedIfNeeded(action, value) {
+            if (!justComputed) return false;
+            
+            const operators = ['+', '-', '*', '/', '^', '!', '^2'];
+            const funcPrefixes = ['sin(', 'cos(', 'tan(', 'sqrt(', 'log(', 'ln(', 'asin(', 'acos(', 'atan(', 'abs('];
+            
+            let isContinuingOp = false;
+            if (action === 'func') {
+                if (operators.includes(value)) isContinuingOp = true;
+                if (funcPrefixes.includes(value)) isContinuingOp = true;
+            }
+            
+            if (isContinuingOp) {
+                justComputed = false;
+                return false;
+            } else {
+                currentExpression = "";
+                justComputed = false;
+                updateDisplay();
+                return true;
+            }
+        }
+        
+        // Scientific evaluation engine
+        function evaluateScientific(expr) {
+            let processed = expr.replace(/π/g, 'PI').replace(/(?<!\w)e(?!\w)/g, 'E');
+            processed = processed.replace(/\^/g, '**');
+            
+            // Factorial with recursion support
+            processed = processed.replace(/(\d+(?:\.\d+)?)!|\(([^)]+)\)!/g, (match, num, paren) => {
+                let n;
+                if (num !== undefined) {
+                    n = parseFloat(num);
+                } else if (paren !== undefined) {
+                    try {
+                        n = evaluateScientific(paren);
+                        if (typeof n !== 'number' || isNaN(n)) return match;
+                    } catch(e) { return match; }
+                } else {
+                    return match;
+                }
+                if (isNaN(n) || n < 0 || !Number.isInteger(n)) return NaN;
+                let fact = 1;
+                for (let i = 2; i <= n; i++) fact *= i;
+                return fact;
+            });
+            
+            processed = processed.replace(/sqrt\(/g, 'Math.sqrt(');
+            processed = processed.replace(/sin\(/g, 'Math.sin(');
+            processed = processed.replace(/cos\(/g, 'Math.cos(');
+            processed = processed.replace(/tan\(/g, 'Math.tan(');
+            processed = processed.replace(/asin\(/g, 'Math.asin(');
+            processed = processed.replace(/acos\(/g, 'Math.acos(');
+            processed = processed.replace(/atan\(/g, 'Math.atan(');
+            processed = processed.replace(/log\(/g, 'Math.log10(');
+            processed = processed.replace(/ln\(/g, 'Math.log(');
+            processed = processed.replace(/abs\(/g, 'Math.abs(');
+            processed = processed.replace(/(\d+(?:\.\d+)?|\([^)]+\))\^2/g, (match, base) => `(${base})**2`);
+            
+            try {
+                const evalFunc = new Function('Math', 'return (' + processed + ')');
+                let result = evalFunc(Math);
+                if (result === undefined || isNaN(result) || !isFinite(result)) throw new Error();
+                return parseFloat(result.toFixed(10));
+            } catch (err) {
+                return null;
+            }
+        }
+        
+        function computeResult() {
+            if (currentExpression.trim() === "") return;
+            const result = evaluateScientific(currentExpression);
+            if (result !== null && typeof result === 'number' && !isNaN(result)) {
+                let resultStr = result.toString();
+                if (resultStr.length > 22) {
+                    resultStr = result.toFixed(10).replace(/\.?0+$/, '');
+                }
+                currentExpression = resultStr;
+                updateDisplay();
+                displayElem.classList.add('result-flash');
+                setTimeout(() => { displayElem.classList.remove('result-flash'); }, 200);
+                justComputed = true;
+            } else {
+                displayElem.innerText = "Error";
+                previewElem.innerText = "Invalid expression";
+                justComputed = false;
+                setTimeout(() => {
+                    if (currentExpression !== "") updateDisplay();
+                    else displayElem.innerText = "0";
+                }, 1300);
+            }
+        }
+        
+        function handleButtonAction(action, value) {
+            if (action === 'clear') {
+                currentExpression = "";
+                justComputed = false;
+                updateDisplay();
+                return;
+            }
+            
+            if (action === 'delete') {
+                if (justComputed) {
+                    currentExpression = "";
+                    justComputed = false;
+                    updateDisplay();
+                } else {
+                    currentExpression = currentExpression.slice(0, -1);
+                    updateDisplay();
+                }
+                return;
+            }
+            
+            if (action === 'equal') {
+                computeResult();
+                return;
+            }
+            
+            resetJustComputedIfNeeded(action, value);
+            
+            switch(action) {
+                case 'input':
+                    currentExpression += value;
+                    updateDisplay();
+                    break;
+                case 'func':
+                    if (value === '!') currentExpression += '!';
+                    else if (value === '^2') currentExpression += '^2';
+                    else currentExpression += value;
+                    updateDisplay();
+                    break;
+                case 'constant':
+                    if (value === 'PI') currentExpression += 'π';
+                    else if (value === 'E') currentExpression += 'e';
+                    updateDisplay();
+                    break;
+                default: break;
+            }
+        }
+        
+        // Attach event listeners with elegant feedback
+        const buttons = document.querySelectorAll('.calc-btn');
+        buttons.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const action = btn.getAttribute('data-action');
+                const value = btn.getAttribute('data-value');
+                if (action && value) {
+                    handleButtonAction(action, value);
+                }
+                btn.style.transform = "scale(0.94)";
+                setTimeout(() => { btn.style.transform = ""; }, 100);
+            });
+        });
+        
+        // Keyboard support
+        window.addEventListener('keydown', (e) => {
+            const key = e.key;
+            if (/[0-9\.\+\-\*\/\(\)]/.test(key)) {
+                e.preventDefault();
+                if (['+', '-', '*', '/'].includes(key)) {
+                    handleButtonAction('func', key);
+                } else {
+                    handleButtonAction('input', key);
+                }
+            } else if (key === '^') {
+                e.preventDefault();
+                handleButtonAction('func', '^');
+            } else if (key === 'Enter') {
+                e.preventDefault();
+                computeResult();
+            } else if (key === 'Backspace') {
+                e.preventDefault();
+                handleButtonAction('delete', 'DEL');
+            } else if (key === 'Escape') {
+                e.preventDefault();
+                handleButtonAction('clear', 'C');
+            } else if (key === '!') {
+                e.preventDefault();
+                handleButtonAction('func', '!');
+            }
+        });
+        
+        updateDisplay();
+        
+        // Add subtle floating animation to display on load
+        setTimeout(() => {
+            displayElem.style.opacity = '0.98';
+        }, 100);
+    </script>
+</body>
+</html>
